@@ -37,6 +37,14 @@ class QualityOption(str, Enum):
     LOW = "low"
 
 
+class ImageSize(str, Enum):
+    AUTO = "auto"
+    ORIGINAL = "original"
+    PX_1024 = "1024"
+    PX_768 = "768"
+    PX_512 = "512"
+
+
 class MetadataScope(str, Enum):
     FULL = "full"
     DEFAULT = "default"
@@ -50,6 +58,7 @@ class SaveImageWithMetaData:
     OUTPUT_FORMATS = [e for e in OutputFormat]
     QUALITY_OPTIONS = [e for e in QualityOption]
     METADATA_OPTIONS = [e for e in MetadataScope]
+    IMAGE_SIZE_OPTIONS = [e for e in ImageSize]
     NEEDS_METADATA_KEYS = {"seed", "width", "height", "pprompt", "nprompt", "model"}
 
     def __init__(self):
@@ -108,6 +117,13 @@ class SaveImageWithMetaData:
                     "tooltip": "Omit a legacy sidecar snapshot from saved workflow metadata. "
                                "Enable only for known sidecar history. This setting persists with the node."
                 }),
+                "image_size": (s.IMAGE_SIZE_OPTIONS, {
+                    "default": ImageSize.AUTO,
+                    "tooltip": "Longest side of the saved image in pixels. Smaller images are never enlarged."
+                            "\n'auto' - 512 for 'jpg_with_json' and 'webp_with_json' at 'low' quality, "
+                            "where the image only identifies the JSON file; otherwise 'original', "
+                            "\n'original' - keep the resolution."
+                }),
             },
             "hidden": {
                 "prompt": "PROMPT",
@@ -139,6 +155,14 @@ class SaveImageWithMetaData:
             QualityOption.MEDIUM: 60,
             QualityOption.LOW: 30
         }.get(quality, 100)
+
+    @staticmethod
+    def get_max_side(image_size, base_format, save_workflow_json, quality):
+        """Return the longest side allowed for the saved image, or None to keep its resolution."""
+        if image_size == ImageSize.AUTO:
+            identifies_json = save_workflow_json and base_format != "png" and quality == QualityOption.LOW
+            image_size = ImageSize.PX_512 if identifies_json else ImageSize.ORIGINAL
+        return None if image_size == ImageSize.ORIGINAL else int(image_size)
 
     @staticmethod
     def _without_sidecar_history(info):
@@ -348,10 +372,11 @@ class SaveImageWithMetaData:
                     extra_pnginfo=None, extra_metadata=None, output_format="png",
                     quality="max", metadata_scope="full",
                     include_batch_num=True, prefer_nearest=True, pnginfo_dict=None, unique_id=None,
-                    omit_sidecar_history=False):
+                    omit_sidecar_history=False, image_size="auto"):
 
         extra_metadata = extra_metadata or {}
         base_format, save_workflow_json = self.parse_output_format(output_format)
+        max_side = self.get_max_side(image_size, base_format, save_workflow_json, quality)
         if omit_sidecar_history is True:
             extra_pnginfo = self._without_sidecar_history(extra_pnginfo)
         # Parse filename
@@ -431,6 +456,8 @@ class SaveImageWithMetaData:
                 f"shape={tuple(image.shape) if hasattr(image, 'shape') else 'unknown'}"
             )
             img = self._image_to_pil(image)
+            if max_side is not None:
+                img.thumbnail((max_side, max_side), Image.Resampling.LANCZOS)
             self._log(f"frame {batch_number + 1}/{images_length}: convert complete mode={img.mode} size={img.size}")
 
             try:
