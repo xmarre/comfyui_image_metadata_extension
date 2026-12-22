@@ -27,6 +27,16 @@ Custom node for [ComfyUI](https://github.com/comfyanonymous/ComfyUI). It adds ad
   - **`workflow_only`** – workflow metadata only.
   - **`none`** – no metadata.
 
+## Workflow sidecars and migration
+
+JSON sidecars contain the workflow document. Readers should use the root object. Older sidecars also stored a copy at `workflow`. After import, the frontend can retain that copy at `extensions.workflow`. Saving the root directly prevents further growth.
+
+Loading and saving preserve existing snapshots by default. A nested graph can be intentional. For a known legacy sidecar, keep the original, select a format ending in `_with_json`, enable `omit_sidecar_history` on the save node and run it. The option affects that node's PNG workflow metadata and JSON sidecars. JPEG and WebP use the JSON sidecar for the workflow.
+
+The option omits the entire nested snapshot, including its history, only at one of the two locations above. It requires a 0.4 snapshot with a metadata save node configured for JSON. If both keys exist, both are retained. The setting persists with the node. Turn it off after migration.
+
+The open graph, drafts, undo history, ordinary Save and Save As are unchanged. Open the cleaned sidecar as a separate workflow and verify it before replacing an older file. Reloading the original alone preserves its data.
+
 ## Installation
 
 ### Recommended Installation

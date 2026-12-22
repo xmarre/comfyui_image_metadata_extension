@@ -14,6 +14,4 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     f"{base_name}": f"{display_name}" for base_name, _, display_name in node_definitions
 }
 
-WEB_DIRECTORY = "./web"
-
-__all__ = ["NODE_CLASS_MAPPINGS", "NODE_DISPLAY_NAME_MAPPINGS", "WEB_DIRECTORY"]
+__all__ = ["NODE_CLASS_MAPPINGS", "NODE_DISPLAY_NAME_MAPPINGS"]

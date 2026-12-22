@@ -103,6 +103,11 @@ class SaveImageWithMetaData:
                     "default": True,
                     "tooltip": "Select inputs from closest nodes first if true."
                 }),
+                "omit_sidecar_history": ("BOOLEAN", {
+                    "default": False,
+                    "tooltip": "Omit a legacy sidecar snapshot from saved workflow metadata. "
+                               "Enable only for known sidecar history. This setting persists with the node."
+                }),
             },
             "hidden": {
                 "prompt": "PROMPT",
@@ -134,6 +139,46 @@ class SaveImageWithMetaData:
             QualityOption.MEDIUM: 60,
             QualityOption.LOW: 30
         }.get(quality, 100)
+
+    @staticmethod
+    def _without_sidecar_history(info):
+        """Opt-in only. Old sidecars have no ownership marker. Copy just the edited path."""
+        if not isinstance(info, dict) or not isinstance(info.get("workflow"), dict):
+            return info
+        root = info["workflow"]
+        extensions = root.get("extensions", {})
+        if not isinstance(extensions, dict):
+            return info
+        # A legacy field masks a namespaced field of the same name during import.
+        # Do not expose or discard either value when both are present.
+        if ("workflow" in root) == ("workflow" in extensions):
+            return info
+        container = root if "workflow" in root else extensions
+        snapshot = container["workflow"]
+        if not isinstance(snapshot, dict) or snapshot is root:
+            return info
+        # Restrict the explicit operation to the writer's legacy workflow format.
+        if (snapshot.get("version") != 0.4
+                or not isinstance(snapshot.get("links"), list)
+                or not isinstance(snapshot.get("nodes"), list)
+                or type(snapshot.get("last_node_id")) is not int
+                or type(snapshot.get("last_link_id")) is not int):
+            return info
+        for node in snapshot["nodes"]:
+            if not isinstance(node, dict) or node.get("type") != "SaveImageWithMetaData":
+                continue
+            values = node.get("widgets_values")
+            named = node.get("widgets_values_named", {})
+            if not isinstance(values, list) or len(values) < 3 or not isinstance(named, dict):
+                continue
+            fmt = values[2]
+            if (fmt in ("png_with_json", "jpg_with_json", "webp_with_json")
+                    and named.get("output_format", fmt) == fmt):
+                cleaned = container.copy()
+                del cleaned["workflow"]
+                workflow = cleaned if container is root else {**root, "extensions": cleaned}
+                return {**info, "workflow": workflow}
+        return info
 
     @classmethod
     def _normalize_json_value(cls, value, path="$", active=None):
@@ -302,10 +347,13 @@ class SaveImageWithMetaData:
     def save_images(self, images, filename_prefix="ComfyUI", subdirectory_name="", prompt=None,
                     extra_pnginfo=None, extra_metadata=None, output_format="png",
                     quality="max", metadata_scope="full",
-                    include_batch_num=True, prefer_nearest=True, pnginfo_dict=None, unique_id=None):
+                    include_batch_num=True, prefer_nearest=True, pnginfo_dict=None, unique_id=None,
+                    omit_sidecar_history=False):
 
         extra_metadata = extra_metadata or {}
         base_format, save_workflow_json = self.parse_output_format(output_format)
+        if omit_sidecar_history is True:
+            extra_pnginfo = self._without_sidecar_history(extra_pnginfo)
         # Parse filename
         filename_prefix = filename_prefix.strip()
         segments = self.parse_filename_placeholders(filename_prefix)
