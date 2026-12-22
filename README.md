@@ -20,6 +20,10 @@ Custom node for [ComfyUI](https://github.com/comfyanonymous/ComfyUI). It adds ad
   - **`low`** – 30%
 
   *(Lower quality, smaller file size. PNG images ignore this setting.)*
+- The `image_size` option limits the longest side of the saved image. Smaller images are never enlarged:
+  - **`auto`** – 512 pixels for `jpg_with_json` and `webp_with_json` at `low` quality, where the image only identifies the JSON file. All other combinations keep the resolution.
+  - **`original`** – keeps the resolution.
+  - **`1024`**, **`768`**, **`512`** – the limit in pixels, for every format and quality.
 - The `metadata_scope` option controls metadata inclusion:
   - **`full`** – default metadata with additional metadata.
   - **`default`** – same as the SaveImage node.

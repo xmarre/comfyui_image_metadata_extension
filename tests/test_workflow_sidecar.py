@@ -113,3 +113,41 @@ def test_wrapper_collision_and_path_copy(node_class):
     assert result["workflow"]["nodes"] is root["nodes"]
     assert clean(result) is result
     assert "workflow" in info["workflow"]
+
+
+@pytest.mark.parametrize("fmt,quality,image_size,expected", [
+    ("jpg_with_json", "low", None, (512, 256)),
+    ("webp_with_json", "low", "auto", (512, 256)),
+    ("jpg_with_json", "medium", "auto", (1200, 600)),
+    ("jpg", "low", "auto", (1200, 600)),
+    ("png_with_json", "low", "auto", (1200, 600)),
+    ("jpg_with_json", "low", "original", (1200, 600)),
+    ("jpg_with_json", "low", "1024", (1024, 512)),
+    ("png", "max", "768", (768, 384)),
+])
+def test_saved_image_size(node_class, tmp_path, fmt, quality, image_size, expected):
+    from PIL import Image
+
+    images = np.zeros((2, 600, 1200, 3), dtype=np.float32)
+    options = {} if image_size is None else {"image_size": image_size}
+    node_class().save_images(
+        images, filename_prefix="image", extra_pnginfo={"workflow": snapshot()},
+        output_format=fmt, quality=quality, metadata_scope="workflow_only", **options,
+    )
+
+    saved = sorted(tmp_path.glob(f"*.{fmt.split('_')[0]}"))
+    assert len(saved) == 2
+    for path in saved:
+        with Image.open(path) as image:
+            assert image.size == expected
+    assert images.shape == (2, 600, 1200, 3)
+
+
+def test_small_images_are_not_enlarged(node_class, tmp_path):
+    from PIL import Image
+
+    node_class().save_images(np.zeros((1, 300, 200, 3), dtype=np.float32), filename_prefix="image",
+                             output_format="jpg", image_size="512", metadata_scope="workflow_only")
+
+    with Image.open(next(tmp_path.glob("*.jpg"))) as image:
+        assert image.size == (200, 300)
