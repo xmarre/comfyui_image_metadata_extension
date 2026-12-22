@@ -3,18 +3,19 @@
  * `workflow` key. The frontend keeps unknown top-level keys and writes them back
  * under `extensions`, so a loaded copy stays in every later save.
  */
-function isWorkflowDocument(value) {
+function isSerializedWorkflow(value) {
   return (
-    value !== null &&
-    typeof value === "object" &&
-    Array.isArray(value.nodes) &&
-    Array.isArray(value.links)
+    Array.isArray(value?.nodes) &&
+    Array.isArray(value.links) &&
+    "last_node_id" in value &&
+    "last_link_id" in value &&
+    typeof value.version === "number"
   );
 }
 
-/** Removes embedded workflow copies from `graphData` in place. */
-export function removeEmbeddedWorkflowSnapshots(graphData) {
+/** Removes the copies that JSON sidecars left in `graphData`, in place. */
+export function removeSidecarWorkflowCopies(graphData) {
   for (const container of [graphData, graphData?.extensions]) {
-    if (isWorkflowDocument(container?.workflow)) delete container.workflow;
+    if (isSerializedWorkflow(container?.workflow)) delete container.workflow;
   }
 }
